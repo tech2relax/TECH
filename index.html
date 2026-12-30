@@ -2,10 +2,16 @@
 <html lang="ml" data-theme="dark-midnight">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="VPK Student"/>
+<meta name="format-detection" content="telephone=no"/>
 <meta name="theme-color" content="#0B1120" id="meta-theme"/>
+<link rel="manifest" href="./manifest.json"/>
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png"/>
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png"/>
 <title>VPKTechsolutions — Android Smartphone Hardware Repairing</title>
 <style>
   :root, [data-theme="dark-midnight"] {
@@ -245,6 +251,11 @@
 
   #toast { position: absolute; left: 50%; bottom: 72px; z-index: 250; transform: translateX(-50%) translateY(14px); background: #0F172A; color: #F8FAFC; border: 1px solid var(--pri); padding: 8px 15px; border-radius: 99px; font-size: 12px; font-weight: 800; opacity: 0; pointer-events: none; transition: all 0.2s; white-space: nowrap; }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .pwa-pill {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 10px; border-radius: 10px; background: var(--surf2); border: 1px solid var(--bdr);
+    font-size: 11.2px; font-weight: 800; color: var(--soft); margin-bottom: 8px;
+  }
 </style>
 </head>
 <body>
@@ -343,6 +354,8 @@
         <button class="opt active" id="au-sfx" onclick="toggleSFX()">🔊 SFX: ON</button>
         <button class="opt" id="au-mask" onclick="toggleMask()">⬛ PCB: Matte Black</button>
       </div>
+      <div class="lbl">Offline Mobile App (PWA)</div>
+      <div class="pwa-pill" id="pwa-status-pill"><span>📶 Offline Cache Status</span><b style="color:var(--amb);">Checking...</b></div>
       <div class="grid2">
         <button class="btn" onclick="saveBookmark(); closeSettings();">🔖 Bookmark Slide</button>
         <button class="btn" style="border-color:var(--red);color:var(--red);" onclick="resetAll()">↺ Reset Progress</button>
@@ -475,7 +488,7 @@ const Music = (() => {
 
 // ===================== SEAMLESS SINGLE-TONE VOICE ENGINE (PURE MALAYALAM PHONETIC + EN-IN) =====================
 const Voice = (() => {
-  let speaking = false, voices = [], htmlAudio = null;
+  let speaking = false, voices = [], queue = [], runId = 0, keepTimer = null;
   function loadVoices() {
     try {
       if (!window.speechSynthesis) return;
@@ -492,8 +505,10 @@ const Voice = (() => {
   }
   if (window.speechSynthesis) { loadVoices(); try { window.speechSynthesis.onvoiceschanged = loadVoices; } catch(e) {} }
   function stop() {
+    runId++;
     speaking = false;
-    if (htmlAudio) { try { htmlAudio.pause(); htmlAudio = null; } catch(e) {} }
+    queue = [];
+    if (keepTimer) { clearInterval(keepTimer); keepTimer = null; }
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch(e) {}
     syncBtns();
   }
@@ -501,34 +516,70 @@ const Voice = (() => {
     loadVoices();
     if (S.vName) { const exact = voices.find(v => v.name === S.vName); if (exact) return exact; }
     if (S.vLang === 'ml') {
-      return voices.find(v => /ml[-_]IN/i.test(v.lang) && /google|network|natural/i.test(v.name)) ||
+      return voices.find(v => /ml[-_]IN/i.test(v.lang) && /google|network|natural|siri|enhanced/i.test(v.name)) ||
              voices.find(v => /ml/i.test(v.lang)) || voices.find(v => /malayalam/i.test(v.name)) || null;
     }
-    return voices.find(v => /en[-_]IN/i.test(v.lang) && /google|natural/i.test(v.name)) ||
+    return voices.find(v => /en[-_]IN/i.test(v.lang) && /google|natural|siri|enhanced/i.test(v.name)) ||
            voices.find(v => /en[-_]IN/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang)) || null;
   }
-  function speakTTS(txt, onEnd) {
-    if (!txt || !window.speechSynthesis) { speaking = false; syncBtns(); if (onEnd) onEnd(); return; }
-    try {
-      const u = new SpeechSynthesisUtterance(txt);
-      u.lang = S.vLang === 'ml' ? 'ml-IN' : 'en-IN';
-      const v = pick(); if (v) u.voice = v;
-      u.rate = S.vRate || 0.88; u.pitch = 1.0;
-      speaking = true; syncBtns();
-      u.onend = () => { speaking = false; syncBtns(); if (onEnd) onEnd(); };
-      u.onerror = () => { speaking = false; syncBtns(); if (onEnd) onEnd(); };
-      window.speechSynthesis.speak(u);
-    } catch(e) { speaking = false; syncBtns(); if (onEnd) onEnd(); }
+  function splitChunks(text) {
+    const raw = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!raw) return [];
+    const parts = raw.split(/(?<=[.!?।])\s+/);
+    const out = [];
+    parts.forEach(p => {
+      if (p.length <= 135) out.push(p);
+      else {
+        const sub = p.split(/,\s+/);
+        let cur = '';
+        sub.forEach(s => {
+          if ((cur + ' ' + s).trim().length <= 135) cur = (cur ? cur + ', ' : '') + s;
+          else { if (cur) out.push(cur); cur = s; }
+        });
+        if (cur) out.push(cur);
+      }
+    });
+    return out.filter(Boolean);
   }
   function speak(mlTxt, enTxt, mp3Path=null, onEnd=null) {
     stop();
     const txt = S.vLang === 'ml' ? mlTxt : enTxt;
-    if (mp3Path && S.vLang === 'ml' && /^https?:/i.test(location.protocol)) {
-      const a = new Audio(mp3Path); htmlAudio = a; speaking = true; syncBtns();
-      a.onended = () => { speaking = false; htmlAudio = null; syncBtns(); if (onEnd) onEnd(); };
-      a.onerror = () => { htmlAudio = null; speakTTS(txt, onEnd); };
-      a.play().catch(() => { htmlAudio = null; speakTTS(txt, onEnd); });
-    } else speakTTS(txt, onEnd);
+    if (!txt || !window.speechSynthesis) { speaking = false; syncBtns(); if (onEnd) onEnd(); return; }
+    const myId = runId;
+    queue = splitChunks(txt);
+    if (!queue.length) { speaking = false; syncBtns(); if (onEnd) onEnd(); return; }
+    speaking = true; syncBtns();
+
+    keepTimer = setInterval(() => {
+      try { if (speaking && window.speechSynthesis && window.speechSynthesis.paused) window.speechSynthesis.resume(); } catch(e) {}
+    }, 3000);
+
+    function nextChunk() {
+      if (myId !== runId) return;
+      if (!queue.length) {
+        speaking = false;
+        if (keepTimer) { clearInterval(keepTimer); keepTimer = null; }
+        syncBtns();
+        if (onEnd) onEnd();
+        return;
+      }
+      const chunk = queue.shift();
+      try {
+        const u = new SpeechSynthesisUtterance(chunk);
+        u.lang = S.vLang === 'ml' ? 'ml-IN' : 'en-IN';
+        const v = pick(); if (v) u.voice = v;
+        u.rate = S.vRate || 0.88; u.pitch = 1.0;
+        u.onend = () => { if (myId === runId) nextChunk(); };
+        u.onerror = () => { if (myId === runId) nextChunk(); };
+        window.speechSynthesis.speak(u);
+      } catch(e) {
+        speaking = false;
+        if (keepTimer) { clearInterval(keepTimer); keepTimer = null; }
+        syncBtns();
+        if (onEnd) onEnd();
+      }
+    }
+    setTimeout(nextChunk, 55);
   }
   function toggleAuto() {
     S.autoVoice = !S.autoVoice; saveS(); SFX.tap();
@@ -606,8 +657,19 @@ function toggleLangQuick() {
 }
 function toggleFS() {
   SFX.tap();
-  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(()=>{});
-  else document.exitFullscreen?.().catch(()=>{});
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (isIOS && !isStandalone) {
+    toast('iPhone Full-Screen: Safari Share (⬆️) → Add to Home Screen');
+    return;
+  }
+  if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+    document.documentElement.requestFullscreen().catch(() => toast('Add to Home Screen for Full-Screen'));
+  } else if (document.exitFullscreen && document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+  } else if (isStandalone) {
+    toast('✅ Already Running in Full-Screen App Mode');
+  }
 }
 function openSettings() {
   SFX.tap(); Voice.syncBtns();
@@ -1519,9 +1581,29 @@ function renderCurrent() {
   else if (S.tab === 'exams') renderExams();
 }
 
+
+function initPWA() {
+  const pill = document.getElementById('pwa-status-pill');
+  const setStatus = (txt, col) => {
+    if (pill) pill.innerHTML = `<span>📶 Offline PWA Status</span><b style="color:${col};">${txt}</b>`;
+  };
+  if (location.protocol === 'file:') {
+    setStatus('Upload to GitHub HTTPS', 'var(--amb)');
+    return;
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js', { scope: './' })
+      .then(() => setStatus('✅ Offline Ready (Cached)', 'var(--grn)'))
+      .catch(() => setStatus('Online Mode', 'var(--pri)'));
+  } else {
+    setStatus('Browser Standard Mode', 'var(--muted)');
+  }
+}
+
 loadS();
 updateChrome();
 renderCurrent();
+initPWA();
 </script>
 </body>
 </html>

@@ -1,0 +1,26 @@
+VPKTechsolutions — Student Course App (iPhone & Android Offline PWA)
+====================================================================
+
+ഈ ഫോൾഡറിലുള്ള 6 ഫയലുകൾ നിങ്ങളുടെ വിദ്യാർത്ഥി GitHub Repository-യിൽ അപ്‌ലോഡ് ചെയ്യുക:
+1. index.html
+2. manifest.json
+3. sw.js
+4. icon-192.png
+5. icon-512.png
+6. apple-touch-icon.png
+
+ഘട്ടം 1 (GitHub Upload):
+- നിങ്ങൾ ഇതിനകം ഉണ്ടാക്കിയ Student Public Repository തുറക്കുക.
+- 'Add file' → 'Upload files' ക്ലിക്ക് ചെയ്ത് മുകളിലെ 6 ഫയലുകളും ഒരുമിച്ച് Drag & Drop ചെയ്യുക.
+  (പഴയ index.html ഉണ്ടെങ്കിൽ ഇത് അതിനെ സുരക്ഷിതമായി Replace ചെയ്യും.)
+- താഴെ 'Commit changes' ക്ലിക്ക് ചെയ്യുക.
+
+ഘട്ടം 2 (GitHub Pages ON):
+- Repository Settings → Pages → Branch: main (/ root) → Save.
+- 1–2 മിനിറ്റിനുള്ളിൽ https://your-username.github.io/[student-repo-name]/ ലിങ്ക് ലഭിക്കും.
+
+ഘട്ടം 3 (iPhone & Android-ൽ Offline App ആയി ഇൻസ്റ്റാൾ ചെയ്യുക):
+- PIN ലോക്ക് ഇല്ല — ലിങ്ക് തുറന്നാലുടൻ ഒറ്റ ക്ലിക്കിൽ വിദ്യാർത്ഥികൾക്ക് ആപ്പ് തുറക്കും!
+- iPhone: Safari-യിൽ തുറന്ന് Share (⬆️) → 'Add to Home Screen' → Add (VPK Student ഐക്കൺ വരും).
+- Android: Chrome-ൽ തുറന്ന് ⋮ Menu → 'Add to Home screen / Install app'.
+- ഒരു തവണ ഓൺലൈനിൽ തുറന്ന ശേഷം ഇന്റർനെറ്റ് ഓഫാക്കിയാലും 22 ചാപ്റ്ററുകളും പൂർണ്ണമായും ഓഫ്‌ലൈനായി പ്രവർത്തിക്കും!
